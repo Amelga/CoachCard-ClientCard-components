@@ -1,0 +1,6 @@
+{
+  "name": "Coachly",
+  "description": "High-fidelity coach booking and availability management system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["Real-time availability", "Booking workflow"]
+}

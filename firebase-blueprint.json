@@ -1,0 +1,41 @@
+{
+  "entities": {
+    "Availability": {
+      "title": "Coach Availability",
+      "description": "Availability record for a specific date",
+      "type": "object",
+      "properties": {
+        "coachId": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "blockedSlots": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["open", "blocked_partial", "blocked_full"] }
+      },
+      "required": ["coachId", "date", "blockedSlots", "status"]
+    },
+    "Session": {
+      "title": "Booking Session",
+      "description": "A session booked by a client",
+      "type": "object",
+      "properties": {
+        "coachId": { "type": "string" },
+        "clientId": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "timeSlot": { "type": "string" },
+        "status": { "type": "string", "enum": ["booked"] },
+        "packageId": { "type": "string" },
+        "totalAED": { "type": "number" }
+      },
+      "required": ["coachId", "clientId", "date", "timeSlot", "status"]
+    }
+  },
+  "firestore": {
+    "coaches/{coachId}/availability/{date}": {
+      "schema": "Availability",
+      "description": "Daily availability for a coach"
+    },
+    "coaches/{coachId}/sessions/{sessionId}": {
+      "schema": "Session",
+      "description": "Booked sessions for a coach"
+    }
+  }
+}

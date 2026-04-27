@@ -1,0 +1,65 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitive Definition
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    
+    // Auth helpers (assuming coach matches auth.uid for simplicity in this demo)
+    function isCoach(coachId) { return isSignedIn() && request.auth.uid == coachId; }
+
+    // Phase 4: Drafting the "Fortress" Rules
+
+    match /coaches/{coachId} {
+      allow get: if isSignedIn();
+      
+      match /availability/{date} {
+        allow read: if isSignedIn(); // Clients need to see availability to book
+        allow create: if isCoach(coachId) && isValidId(date) && isValidAvailability(incoming());
+        allow update: if isCoach(coachId) && isValidId(date) && isValidAvailability(incoming())
+                      && incoming().diff(existing()).affectedKeys().hasOnly(['blockedSlots', 'status']);
+        allow delete: if isCoach(coachId);
+      }
+
+      match /sessions/{sessionId} {
+        // Clients can read their own bookings. Coaches can read all sessions.
+        allow read: if isSignedIn() && (isCoach(coachId) || existing().clientId == request.auth.uid);
+        
+        allow create: if isSignedIn() 
+                      && isValidId(sessionId)
+                      && isValidSession(incoming())
+                      && (isCoach(coachId) || incoming().clientId == request.auth.uid);
+        
+        allow update: if false; // Sessions are immutable for now
+        allow delete: if isCoach(coachId);
+      }
+    }
+
+    function isValidAvailability(data) {
+      return data.keys().hasAll(['coachId', 'date', 'blockedSlots', 'status'])
+        && data.keys().size() == 4
+        && data.coachId is string && data.coachId.size() <= 128
+        && data.date is string && data.date.size() == 10
+        && data.blockedSlots is list && data.blockedSlots.size() <= 24
+        && data.status in ['open', 'blocked_partial', 'blocked_full'];
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll(['coachId', 'clientId', 'date', 'timeSlot', 'status'])
+        && (data.keys().size() == 5 || (data.keys().size() == 7 && data.keys().hasAll(['packageId', 'totalAED'])))
+        && data.coachId is string && data.coachId.size() <= 128
+        && data.clientId is string && data.clientId.size() <= 128
+        && data.date is string && data.date.size() == 10
+        && data.timeSlot is string && data.timeSlot.size() <= 10
+        && data.status == 'booked'
+        && (!data.keys().contains('totalAED') || data.totalAED is number);
+    }
+  }
+}
